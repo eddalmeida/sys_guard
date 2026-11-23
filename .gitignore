@@ -1,0 +1,10 @@
+# Arquivos objeto e binários compilados
+*.o
+*.out
+sys_guardd
+sys_guard-gui
+
+# Sockets, PIDs e temporários
+*.sock
+*.pid
+.vscode/
