@@ -32,6 +32,16 @@ static void trata_comando(const char *linha, char *resp, size_t tam) {
     if (strcmp(linha, "PING") == 0)
         snprintf(resp, tam, "OK PONG");
     /* TODO: os demais comandos do PROTOCOLO.md */
+    else if (strcmp(linha, "STATUS") == 0)
+        snprintf(resp, tam, "OK STATUS nao implementado");
+    else if (strcmp(linha, "HISTORICO") == 0)
+        snprintf(resp, tam, "OK HISTORICO nao implementado");
+    else if (strcmp(linha, "PROCESSOS") == 0)
+        snprintf(resp, tam, "OK PROCESSOS nao implementado");
+    else if (strcmp(linha, "LIMITE") == 0)
+        snprintf(resp, tam, "OK LIMITE nao implementado");
+    else if (strcmp(linha, "ENCERRAR") == 0)
+        snprintf(resp, tam, "OK ENCERRAR nao implementado");
     else
         snprintf(resp, tam, "ERRO %d comando desconhecido", ERRO_COMANDO_DESCONHECIDO);
 }
