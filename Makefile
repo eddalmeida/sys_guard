@@ -12,7 +12,10 @@ BINDIR  := $(PREFIX)/bin
 UNITDIR ?= $(HOME)/.config/systemd/user
 
 # TODO: troque "projeto" pelo nome do seu sistema (e renomeie a unit)
-DAEMON  := daemon/projetod
+DAEMON      := daemon/projetod
+DAEMON_SRCS := daemon/main.c daemon/coleta.c daemon/protocolo_cmd.c
+DAEMON_HDRS := daemon/coleta.h daemon/protocolo_cmd.h comum/protocolo.h
+
 GUI     := gui/projeto-gui
 UNIT    := systemd/projetod.service
 
@@ -21,8 +24,8 @@ GTK_LIBS   := $(shell pkg-config --libs gtk4)
 
 all: $(DAEMON) $(GUI)
 
-$(DAEMON): daemon/main.c comum/protocolo.h
-	$(CC) $(CFLAGS) -o $@ daemon/main.c -pthread
+$(DAEMON): $(DAEMON_SRCS) $(DAEMON_HDRS)
+	$(CC) $(CFLAGS) -o $@ $(DAEMON_SRCS) -pthread
 
 $(GUI): gui/main.c comum/protocolo.h
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ gui/main.c $(GTK_LIBS)
