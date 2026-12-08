@@ -8,3 +8,4 @@ sys_guard-gui
 *.sock
 *.pid
 .vscode/
+gui/projeto-gui

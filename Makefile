@@ -27,8 +27,12 @@ all: $(DAEMON) $(GUI)
 $(DAEMON): $(DAEMON_SRCS) $(DAEMON_HDRS)
 	$(CC) $(CFLAGS) -o $@ $(DAEMON_SRCS) -pthread
 
-$(GUI): gui/main.c comum/protocolo.h
-	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ gui/main.c $(GTK_LIBS)
+GUI      := gui/projeto-gui
+GUI_SRCS := gui/main.c gui/cliente_sock.c gui/grafico.c
+GUI_HDRS := gui/app.h gui/cliente_sock.h gui/grafico.h comum/protocolo.h
+
+$(GUI): $(GUI_SRCS) $(GUI_HDRS)
+	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ $(GUI_SRCS) $(GTK_LIBS)
 
 install: all
 	install -D -m 755 $(DAEMON) $(BINDIR)/projetod
