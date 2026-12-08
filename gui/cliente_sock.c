@@ -110,6 +110,13 @@ static void processa_linha_recebida(App *a, const char *linha) {
         return;
     }
 
+    if (strncmp(cmd_orig, CMD_HISTORICO, strlen(CMD_HISTORICO)) == 0) {
+        int requisitadas = 0;
+        a->mostrar_historico_lista =
+            sscanf(cmd_orig, "HISTORICO %d", &requisitadas) == 1 &&
+            requisitadas <= (int)GUI_HISTORICO_LISTA;
+    }
+
     if (strncmp(cmd_orig, CMD_STATUS, strlen(CMD_STATUS)) == 0) {
         struct proto_telemetry t = {0};
         unsigned long m_used = 0, m_tot = 0;
@@ -209,7 +216,7 @@ static void ao_conectado(GObject *fonte, GAsyncResult *res, gpointer dados) {
 
     le_proxima_linha(a);
     sock_envia_comando(a, "STATUS\n");
-    sock_envia_comando(a, "HISTORICO 60\n");
+    sock_envia_comando(a, "HISTORICO 80\n");
     sock_envia_comando(a, "PROCESSOS 25\n");
 }
 

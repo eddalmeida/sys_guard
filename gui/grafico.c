@@ -36,7 +36,8 @@ void desenha_grafico_historico(GtkDrawingArea *area,
     }
 
     if (a->hist_qtd >= 2) {
-        double dx = (double)larg / (double)(a->hist_qtd - 1);
+        double dx = (double)larg / (double)(GUI_HISTORICO_GRAFICO - 1U);
+        size_t deslocamento = GUI_HISTORICO_GRAFICO - a->hist_qtd;
 
         /* Curva de CPU (%) em azul/verde */
         cairo_set_source_rgb(cr, 0.12, 0.55, 0.82);
@@ -45,7 +46,7 @@ void desenha_grafico_historico(GtkDrawingArea *area,
             double cpu = a->hist[i].cpu_percent;
             if (cpu < 0.0) cpu = 0.0;
             if (cpu > 100.0) cpu = 100.0;
-            double x = (double)i * dx;
+            double x = (double)(deslocamento + i) * dx;
             double y = alt - (cpu / 100.0) * (alt - 24.0) - 4.0;
             if (i == 0)
                 cairo_move_to(cr, x, y);
@@ -61,7 +62,7 @@ void desenha_grafico_historico(GtkDrawingArea *area,
             double carga_norm = a->hist[i].load / 4.0;
             if (carga_norm < 0.0) carga_norm = 0.0;
             if (carga_norm > 1.0) carga_norm = 1.0;
-            double x = (double)i * dx;
+            double x = (double)(deslocamento + i) * dx;
             double y = alt - carga_norm * (alt - 24.0) - 4.0;
             if (i == 0)
                 cairo_move_to(cr, x, y);
@@ -80,8 +81,8 @@ void desenha_grafico_historico(GtkDrawingArea *area,
     double ult_cpu = (a->hist_qtd > 0) ? a->hist[a->hist_qtd - 1].cpu_percent : 0.0;
     double ult_carga = (a->hist_qtd > 0) ? a->hist[a->hist_qtd - 1].load : 0.0;
     snprintf(legenda, sizeof legenda,
-             "Amostras: %zu | Azul: CPU (%.1f%%) | Laranja: Carga (%.2f) | Tracejado: Limite (%.0f%%)",
-             a->hist_qtd, ult_cpu, ult_carga, a->limite_cpu);
+             "Amostras: %zu/%u | Azul: CPU (%.1f%%) | Laranja: Carga (%.2f) | Tracejado: Limite (%.0f%%)",
+             a->hist_qtd, GUI_HISTORICO_GRAFICO, ult_cpu, ult_carga, a->limite_cpu);
     cairo_set_source_rgb(cr, 0.2, 0.2, 0.2);
     cairo_move_to(cr, 8, 15);
     cairo_show_text(cr, legenda);

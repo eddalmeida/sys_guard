@@ -37,6 +37,63 @@ static void ao_fechar_alerta(GtkButton *botao, gpointer dados) {
     gtk_window_destroy(GTK_WINDOW(dados));
 }
 
+static void mostra_historico_lista(App *a,
+                                   const struct proto_history_item *itens,
+                                   size_t qtd) {
+    if (a->janela == NULL)
+        return;
+
+    GtkWidget *janela_lista = gtk_window_new();
+    gtk_window_set_title(GTK_WINDOW(janela_lista), "Histórico de CPU e carga");
+    gtk_window_set_default_size(GTK_WINDOW(janela_lista), 380, 420);
+    gtk_window_set_transient_for(GTK_WINDOW(janela_lista), GTK_WINDOW(a->janela));
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(janela_lista), TRUE);
+    gtk_window_set_modal(GTK_WINDOW(janela_lista), TRUE);
+
+    char titulo[64];
+    snprintf(titulo, sizeof titulo, "Amostras recebidas: %zu", qtd);
+    GtkWidget *rotulo_titulo = gtk_label_new(titulo);
+    gtk_label_set_xalign(GTK_LABEL(rotulo_titulo), 0.0f);
+
+    GtkWidget *lista = gtk_list_box_new();
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(lista), GTK_SELECTION_NONE);
+    if (qtd == 0) {
+        gtk_list_box_append(GTK_LIST_BOX(lista), gtk_label_new("Nenhuma amostra disponível."));
+    } else {
+        for (size_t i = 0; i < qtd; i++) {
+            char linha[96];
+            snprintf(linha, sizeof linha, "Amostra %zu  |  CPU: %.1f%%  |  Carga: %.2f",
+                     i + 1, itens[i].cpu_percent, itens[i].load);
+            GtkWidget *rotulo = gtk_label_new(linha);
+            gtk_label_set_xalign(GTK_LABEL(rotulo), 0.0f);
+            gtk_widget_set_margin_start(rotulo, 8);
+            gtk_widget_set_margin_end(rotulo, 8);
+            gtk_widget_set_margin_top(rotulo, 6);
+            gtk_widget_set_margin_bottom(rotulo, 6);
+            gtk_list_box_append(GTK_LIST_BOX(lista), rotulo);
+        }
+    }
+
+    GtkWidget *rolagem = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(rolagem), lista);
+    gtk_widget_set_vexpand(rolagem, TRUE);
+
+    GtkWidget *botao_fechar = gtk_button_new_with_label("Fechar");
+    gtk_widget_set_halign(botao_fechar, GTK_ALIGN_END);
+    g_signal_connect(botao_fechar, "clicked", G_CALLBACK(ao_fechar_alerta), janela_lista);
+
+    GtkWidget *caixa = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_box_append(GTK_BOX(caixa), rotulo_titulo);
+    gtk_box_append(GTK_BOX(caixa), rolagem);
+    gtk_box_append(GTK_BOX(caixa), botao_fechar);
+    gtk_widget_set_margin_start(caixa, 12);
+    gtk_widget_set_margin_end(caixa, 12);
+    gtk_widget_set_margin_top(caixa, 12);
+    gtk_widget_set_margin_bottom(caixa, 12);
+    gtk_window_set_child(GTK_WINDOW(janela_lista), caixa);
+    gtk_window_present(GTK_WINDOW(janela_lista));
+}
+
 static void mostra_alerta(App *a, const char *mensagem) {
     if (a->janela == NULL)
         return;
@@ -139,8 +196,14 @@ void ui_atualiza_status(App *a, const struct proto_telemetry *t) {
 }
 
 void ui_atualiza_historico(App *a, const struct proto_history_item *itens, size_t qtd) {
-    if (qtd > PROTO_MAX_HISTORY)
-        qtd = PROTO_MAX_HISTORY;
+    if (a->mostrar_historico_lista) {
+        a->mostrar_historico_lista = FALSE;
+        mostra_historico_lista(a, itens, qtd);
+        return;
+    }
+
+    if (qtd > GUI_HISTORICO_GRAFICO)
+        qtd = GUI_HISTORICO_GRAFICO;
     if (qtd > 0 && itens != NULL) {
         memcpy(a->hist, itens, qtd * sizeof(struct proto_history_item));
     }
@@ -189,6 +252,12 @@ static void solicita_historico_agora(App *a) {
     sock_envia_comando(a, cmd);
 }
 
+static void solicita_historico_grafico(App *a) {
+    char cmd[64];
+    snprintf(cmd, sizeof cmd, "HISTORICO %u\n", GUI_HISTORICO_GRAFICO);
+    sock_envia_comando(a, cmd);
+}
+
 static void solicita_processos_agora(App *a) {
     int n = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(a->spin_procs));
     char cmd[64];
@@ -204,20 +273,20 @@ static gboolean ao_tick_continuo(gpointer dados) {
     }
     if (a->atualizacao_continua) {
         solicita_status_agora(a);
-        solicita_historico_agora(a);
+        solicita_historico_grafico(a);
         solicita_processos_agora(a);
     }
     return G_SOURCE_CONTINUE;
 }
 
-static void ao_clicar_status(GtkButton *bt, gpointer dados) {
-    (void)bt;
-    solicita_status_agora((App *)dados);
-}
-
 static void ao_clicar_historico(GtkButton *bt, gpointer dados) {
     (void)bt;
     solicita_historico_agora((App *)dados);
+}
+
+static void ao_clicar_status(GtkButton *bt, gpointer dados) {
+    (void)bt;
+    solicita_status_agora((App *)dados);
 }
 
 static void ao_clicar_processos(GtkButton *bt, gpointer dados) {
@@ -228,6 +297,7 @@ static void ao_clicar_processos(GtkButton *bt, gpointer dados) {
 static void ao_alternar_continuo(GtkCheckButton *chk, gpointer dados) {
     App *a = dados;
     a->atualizacao_continua = gtk_check_button_get_active(chk);
+    gtk_widget_set_sensitive(a->bt_atualizar_status, !a->atualizacao_continua);
 }
 
 static void ao_encerrar_processo(GtkButton *bt, gpointer dados) {
@@ -293,17 +363,18 @@ static GtkWidget *monta_tela_principal(App *a) {
     gtk_check_button_set_active(GTK_CHECK_BUTTON(chk_cont), TRUE);
     g_signal_connect(chk_cont, "toggled", G_CALLBACK(ao_alternar_continuo), a);
 
-    GtkWidget *bt_status = gtk_button_new_with_label("Pedir STATUS");
-    g_signal_connect(bt_status, "clicked", G_CALLBACK(ao_clicar_status), a);
-
-    a->spin_hist = gtk_spin_button_new_with_range(1, PROTO_MAX_HISTORY, 1);
-    gtk_spin_button_set_value(GTK_SPIN_BUTTON(a->spin_hist), 60);
-    GtkWidget *bt_hist = gtk_button_new_with_label("Pedir HISTORICO");
+    a->spin_hist = gtk_spin_button_new_with_range(1, GUI_HISTORICO_LISTA, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(a->spin_hist), GUI_HISTORICO_LISTA);
+    GtkWidget *bt_hist = gtk_button_new_with_label("Listar CPU/Carga");
     g_signal_connect(bt_hist, "clicked", G_CALLBACK(ao_clicar_historico), a);
+
+    a->bt_atualizar_status = gtk_button_new_with_label("Atualizar STATUS");
+    gtk_widget_set_sensitive(a->bt_atualizar_status, FALSE);
+    g_signal_connect(a->bt_atualizar_status, "clicked", G_CALLBACK(ao_clicar_status), a);
 
     GtkWidget *barra_acoes = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_append(GTK_BOX(barra_acoes), chk_cont);
-    gtk_box_append(GTK_BOX(barra_acoes), bt_status);
+    gtk_box_append(GTK_BOX(barra_acoes), a->bt_atualizar_status);
     gtk_box_append(GTK_BOX(barra_acoes), gtk_label_new("Amostras:"));
     gtk_box_append(GTK_BOX(barra_acoes), a->spin_hist);
     gtk_box_append(GTK_BOX(barra_acoes), bt_hist);

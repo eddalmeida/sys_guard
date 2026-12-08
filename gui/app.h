@@ -8,6 +8,9 @@
 
 #include "../comum/protocolo.h"
 
+#define GUI_HISTORICO_GRAFICO 80U
+#define GUI_HISTORICO_LISTA 20U
+
 /* Item da tabela de processos (GObject para GtkColumnView) */
 #define PROC_TYPE_ITEM (proc_item_get_type())
 G_DECLARE_FINAL_TYPE(ProcItem, proc_item, PROC, ITEM, GObject)
@@ -43,8 +46,10 @@ typedef struct {
     GtkWidget *rot_alerta;
     GtkWidget *grafico;
     GtkWidget *spin_hist;
+    GtkWidget *bt_atualizar_status;
     struct proto_history_item hist[PROTO_MAX_HISTORY];
     size_t hist_qtd;
+    gboolean mostrar_historico_lista;
 
     /* Aba 2: Processos */
     GListStore *store_procs;
