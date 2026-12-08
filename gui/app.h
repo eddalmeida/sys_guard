@@ -31,6 +31,7 @@ typedef struct {
     /* Limites locais para destaque visual de alerta */
     double limite_cpu;
     double limite_temp;
+    guint alertas_ativos;
 
     /* Aba 1: Painel & Historico */
     GtkWidget *rot_cpu, *bar_cpu;

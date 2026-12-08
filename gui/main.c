@@ -32,6 +32,47 @@ void ui_define_estado(App *a, const char *msg) {
     }
 }
 
+static void ao_fechar_alerta(GtkButton *botao, gpointer dados) {
+    (void)botao;
+    gtk_window_destroy(GTK_WINDOW(dados));
+}
+
+static void mostra_alerta(App *a, const char *mensagem) {
+    if (a->janela == NULL)
+        return;
+
+    GtkWidget *janela_alerta = gtk_window_new();
+    gtk_window_set_title(GTK_WINDOW(janela_alerta), "Alerta do SysGuard");
+    gtk_window_set_default_size(GTK_WINDOW(janela_alerta), 360, -1);
+    gtk_window_set_transient_for(GTK_WINDOW(janela_alerta), GTK_WINDOW(a->janela));
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(janela_alerta), TRUE);
+    gtk_window_set_modal(GTK_WINDOW(janela_alerta), TRUE);
+
+    GtkWidget *icone = gtk_image_new_from_icon_name("dialog-warning");
+    gtk_widget_set_valign(icone, GTK_ALIGN_START);
+    GtkWidget *rotulo = gtk_label_new(mensagem);
+    gtk_label_set_wrap(GTK_LABEL(rotulo), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(rotulo), 0.0f);
+
+    GtkWidget *conteudo = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_box_append(GTK_BOX(conteudo), icone);
+    gtk_box_append(GTK_BOX(conteudo), rotulo);
+
+    GtkWidget *botao_fechar = gtk_button_new_with_label("Fechar");
+    gtk_widget_set_halign(botao_fechar, GTK_ALIGN_END);
+    g_signal_connect(botao_fechar, "clicked", G_CALLBACK(ao_fechar_alerta), janela_alerta);
+
+    GtkWidget *caixa = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
+    gtk_box_append(GTK_BOX(caixa), conteudo);
+    gtk_box_append(GTK_BOX(caixa), botao_fechar);
+    gtk_widget_set_margin_start(caixa, 20);
+    gtk_widget_set_margin_end(caixa, 20);
+    gtk_widget_set_margin_top(caixa, 20);
+    gtk_widget_set_margin_bottom(caixa, 20);
+    gtk_window_set_child(GTK_WINDOW(janela_alerta), caixa);
+    gtk_window_present(GTK_WINDOW(janela_alerta));
+}
+
 void ui_atualiza_status(App *a, const struct proto_telemetry *t) {
     char buf[128];
 
@@ -73,6 +114,10 @@ void ui_atualiza_status(App *a, const struct proto_telemetry *t) {
     /* Verifica limites de alerta */
     gboolean alerta_cpu = (t->cpu_percent >= a->limite_cpu);
     gboolean alerta_temp = (t->temperature_c >= 0.0 && t->temperature_c >= a->limite_temp);
+    guint alertas = (alerta_cpu ? 1u : 0u) | (alerta_temp ? 2u : 0u);
+    guint novos_alertas = alertas & ~a->alertas_ativos;
+    a->alertas_ativos = alertas;
+
     if (alerta_cpu && alerta_temp) {
         gtk_label_set_text(GTK_LABEL(a->rot_alerta), "ALERTA: CPU e Temperatura acima do limite!");
     } else if (alerta_cpu) {
@@ -81,6 +126,15 @@ void ui_atualiza_status(App *a, const struct proto_telemetry *t) {
         gtk_label_set_text(GTK_LABEL(a->rot_alerta), "ALERTA: Temperatura acima do limite!");
     } else {
         gtk_label_set_text(GTK_LABEL(a->rot_alerta), "Estado térmico e CPU normais");
+    }
+
+    if (novos_alertas != 0) {
+        if (alerta_cpu && alerta_temp)
+            mostra_alerta(a, "Uso de CPU e temperatura acima dos limites configurados.");
+        else if (alerta_cpu)
+            mostra_alerta(a, "Uso de CPU acima do limite configurado.");
+        else
+            mostra_alerta(a, "Temperatura acima do limite configurado.");
     }
 }
 
