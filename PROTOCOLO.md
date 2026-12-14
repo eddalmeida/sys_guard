@@ -28,6 +28,13 @@ cabecalho compartilhado esta em [`comum/protocolo.h`](comum/protocolo.h).
   Numeros usam ponto como separador decimal e nao incluem separador de milhar.
 - O cliente envia um comando por linha. As respostas sao correlacionadas pela
   ordem dos comandos na mesma conexao; nao ha identificador de requisicao.
+- Cada conexao tem seu proprio fluxo de comandos e respostas. O daemon atende
+  ate 64 conexoes simultaneas; conexoes adicionais recebem
+  `ERRO servidor ocupado\n`. Ao desconectar, o cliente libera sua vaga para
+  que outra interface possa se conectar.
+- Interfaces podem ser executadas em processos independentes e conectar-se ao
+  mesmo socket. Leituras compartilham a telemetria do daemon; comandos
+  `LIMITE` alteram os limites globais do daemon.
 
 ## Respostas do daemon
 
@@ -171,3 +178,12 @@ feito sem modo interativo:
 ```sh
 printf 'STATUS\n' | nc -U "$SOCKET"
 ```
+
+## Criando outra interface
+
+Uma nova interface deve conectar-se ao caminho descrito acima e implementar
+este protocolo textual, sem depender das estruturas internas em C. Pode ser
+escrita em outra linguagem ou tecnologia, desde que respeite o enquadramento
+por linhas, os limites e a quantidade de linhas anunciada em respostas de
+listas. Cada instancia da interface deve manter sua propria conexao; executar
+varias instancias nao exige iniciar mais de um daemon.
