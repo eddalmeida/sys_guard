@@ -22,7 +22,6 @@ volatile sig_atomic_t encerrar = 0;
 typedef struct {
     bool ativo;
     int fd;
-    pthread_t tid;
 } slot_cliente_t;
 
 typedef struct {
@@ -31,6 +30,7 @@ typedef struct {
 } arg_cliente_t;
 
 static pthread_mutex_t clientes_mtx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t clientes_cond = PTHREAD_COND_INITIALIZER;
 static slot_cliente_t clientes[MAX_CLIENTES];
 
 static void ao_sinal(int sig) {
@@ -64,20 +64,20 @@ static void desconecta_todos_clientes(void) {
 }
 
 static void aguarda_todos_clientes(void) {
-    for (int i = 0; i < MAX_CLIENTES; i++) {
-        pthread_mutex_lock(&clientes_mtx);
-        bool ativo = clientes[i].ativo;
-        pthread_t tid = clientes[i].tid;
-        pthread_mutex_unlock(&clientes_mtx);
-
-        if (ativo) {
-            pthread_join(tid, NULL);
-            pthread_mutex_lock(&clientes_mtx);
-            clientes[i].ativo = false;
-            clientes[i].fd = -1;
-            pthread_mutex_unlock(&clientes_mtx);
+    pthread_mutex_lock(&clientes_mtx);
+    for (;;) {
+        bool algum_ativo = false;
+        for (int i = 0; i < MAX_CLIENTES; i++) {
+            if (clientes[i].ativo) {
+                algum_ativo = true;
+                break;
+            }
         }
+        if (!algum_ativo)
+            break;
+        pthread_cond_wait(&clientes_cond, &clientes_mtx);
     }
+    pthread_mutex_unlock(&clientes_mtx);
 }
 
 static void *atende_cliente(void *arg) {
@@ -123,10 +123,12 @@ static void *atende_cliente(void *arg) {
     }
 
 fim:
-    close(fd);
     pthread_mutex_lock(&clientes_mtx);
+    clientes[slot].ativo = false;
     clientes[slot].fd = -1;
+    pthread_cond_broadcast(&clientes_cond);
     pthread_mutex_unlock(&clientes_mtx);
+    close(fd);
     return NULL;
 }
 
@@ -177,9 +179,29 @@ int main(void) {
         return 1;
     }
 
+    pthread_attr_t attr;
+    int attr_rc = pthread_attr_init(&attr);
+    if (attr_rc != 0) {
+        fprintf(stderr, "projetod: falha ao inicializar atributos das threads: %s\n",
+                strerror(attr_rc));
+        close(srv);
+        unlink(end.sun_path);
+        return 1;
+    }
+    attr_rc = pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    if (attr_rc != 0) {
+        fprintf(stderr, "projetod: falha ao configurar threads destacadas: %s\n",
+                strerror(attr_rc));
+        pthread_attr_destroy(&attr);
+        close(srv);
+        unlink(end.sun_path);
+        return 1;
+    }
+
     pthread_t tid_coletora;
     if (pthread_create(&tid_coletora, NULL, thread_coletora, NULL) != 0) {
         fprintf(stderr, "projetod: falha ao criar thread coletora\n");
+        pthread_attr_destroy(&attr);
         close(srv);
         unlink(end.sun_path);
         return 1;
@@ -218,8 +240,11 @@ int main(void) {
         arg->fd = con;
 
         pthread_mutex_lock(&clientes_mtx);
-        int rc = pthread_create(&clientes[slot].tid, NULL, atende_cliente, arg);
+        pthread_t tid;
+        int rc = pthread_create(&tid, &attr, atende_cliente, arg);
         if (rc != 0) {
+            fprintf(stderr, "projetod: falha ao criar thread do cliente: %s\n",
+                    strerror(rc));
             clientes[slot].ativo = false;
             clientes[slot].fd = -1;
             pthread_mutex_unlock(&clientes_mtx);
@@ -237,6 +262,7 @@ int main(void) {
     pthread_join(tid_coletora, NULL);
     aguarda_todos_clientes();
 
+    pthread_attr_destroy(&attr);
     close(srv);
     unlink(end.sun_path);
     return 0;
