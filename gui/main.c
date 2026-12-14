@@ -645,7 +645,7 @@ int main(int argc, char *argv[]) {
     sock_inicia(&a);
 
     GtkApplication *app = gtk_application_new("br.edu.ifsc.psl.sysguard",
-                                              G_APPLICATION_DEFAULT_FLAGS);
+                                              G_APPLICATION_NON_UNIQUE);
     g_signal_connect(app, "activate", G_CALLBACK(ao_ativar), &a);
     int status = g_application_run(G_APPLICATION(app), argc, argv);
 
